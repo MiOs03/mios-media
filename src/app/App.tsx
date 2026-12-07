@@ -1,5 +1,7 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
+import { SpeedInsights } from "@vercel/speed-insights/react";
+import { Menu, X as CloseIcon, ArrowUpRight } from "lucide-react";
 import { Slide1 } from "./components/Slide1";
 import { Slide2 } from "./components/Slide2";
 import { Slide3 } from "./components/Slide3";
@@ -7,227 +9,379 @@ import { Slide5 } from "./components/Slide5";
 import { Slide6 } from "./components/Slide6";
 import { Slide7 } from "./components/Slide7";
 import { Slide8 } from "./components/Slide8";
-import { LanguageContext, translations, Language } from "./context/LanguageContext";
-import logo from "../assets/6725b585f15935842ec833c425216b873e445e32.png";
 import { SocialSidebar } from "./components/SocialSidebar";
 import { SocialLinksRow } from "./components/SocialLinks";
-import { Menu, X as CloseIcon } from "lucide-react";
+import {
+  LanguageContext,
+  translations,
+  Language,
+  TranslationKey,
+} from "./context/LanguageContext";
+import { CONTACT_INFO } from "./config/contact";
+import logo from "../assets/mios-logo.png";
 
-const slides = [Slide1, Slide2, Slide3, Slide5, Slide6, Slide7, Slide8];
+const SECTION_IDS = [
+  "hero",
+  "about",
+  "services",
+  "production",
+  "design",
+  "web",
+  "contact",
+] as const;
+
+type SectionId = (typeof SECTION_IDS)[number];
+
+const NAV_ITEMS: { key: TranslationKey; sectionId: SectionId; index: number }[] = [
+  { key: "nav_about", sectionId: "about", index: 1 },
+  { key: "nav_services", sectionId: "services", index: 2 },
+  { key: "nav_production", sectionId: "production", index: 3 },
+  { key: "nav_design", sectionId: "design", index: 4 },
+  { key: "nav_web", sectionId: "web", index: 5 },
+];
+
+const LANG_HTML_MAP: Record<Language, string> = {
+  BS: "bs",
+  EN: "en",
+  DE: "de",
+};
+
+function getInitialLanguage(): Language {
+  try {
+    const saved = window.localStorage.getItem("mios_lang");
+    if (saved === "BS" || saved === "EN" || saved === "DE") {
+      return saved;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return "BS";
+}
 
 export default function App() {
-  const [language, setLanguage] = useState<Language>("BS");
+  const [language, setLanguageState] = useState<Language>(getInitialLanguage);
   const [activeSlide, setActiveSlide] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [selectedService, setSelectedService] = useState("Social Media Management");
 
-  const t = (key: string) => {
-    return (translations[language] as any)[key] || key;
-  };
-
-  useEffect(() => {
-    const container = document.querySelector('.snap-container');
-    const handleScroll = () => {
-      if (container) {
-        const index = Math.round(container.scrollTop / window.innerHeight);
-        setActiveSlide(index);
-      }
-    };
-    container?.addEventListener('scroll', handleScroll);
-    return () => container?.removeEventListener('scroll', handleScroll);
+  const setLanguage = useCallback((lang: Language) => {
+    setLanguageState(lang);
+    try {
+      window.localStorage.setItem("mios_lang", lang);
+    } catch {
+      // ignore storage errors
+    }
   }, []);
 
-  const scrollToSlide = (index: number) => {
-    document.getElementById(`slide-${index}`)?.scrollIntoView({ behavior: 'smooth' });
+  const t = useCallback(
+    (key: TranslationKey) => translations[language][key] ?? key,
+    [language]
+  );
+
+  useEffect(() => {
+    document.documentElement.lang = LANG_HTML_MAP[language];
+  }, [language]);
+
+  useEffect(() => {
+    const sections = SECTION_IDS.map((id) => document.getElementById(id)).filter(
+      Boolean
+    ) as HTMLElement[];
+
+    if (!sections.length) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+
+        if (visible[0]) {
+          const idx = SECTION_IDS.indexOf(visible[0].target.id as SectionId);
+          if (idx !== -1) {
+            setActiveSlide(idx);
+          }
+        }
+      },
+      {
+        rootMargin: "-20% 0px -45% 0px",
+        threshold: [0.1, 0.25, 0.5],
+      }
+    );
+
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [mobileMenuOpen]);
+
+  const scrollToSection = useCallback((sectionId: SectionId) => {
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
     setMobileMenuOpen(false);
-  };
+  }, []);
+
+  const handleSelectServiceForContact = useCallback(
+    (serviceFormValue: string) => {
+      setSelectedService(serviceFormValue);
+      scrollToSection("contact");
+    },
+    [scrollToSection]
+  );
 
   return (
     <LanguageContext.Provider value={{ language, setLanguage, t }}>
-        <div className="relative w-full h-screen bg-[#000000] text-white overflow-hidden font-sans">
-          <style>
-            {`
-              html, body { 
-                background-color: #000000; 
-                -webkit-font-smoothing: antialiased;
-                -moz-osx-font-smoothing: grayscale;
-                text-rendering: optimizeLegibility;
-              }
-              * {
-                -webkit-tap-highlight-color: transparent;
-              }
-              .font-display { font-family: 'Syne', sans-serif; font-style: normal !important; }
-              .font-mono-web3 { font-family: 'Space Grotesk', sans-serif; }
-              .snap-container { 
-                scroll-behavior: smooth; 
-                overflow-y: auto; 
-                scroll-snap-type: y mandatory; 
-                height: 100vh; 
-                height: 100dvh;
-                overflow-x: hidden;
-                -webkit-overflow-scrolling: touch;
-                will-change: transform;
-                backface-visibility: hidden;
-                touch-action: pan-y;
-                overscroll-behavior-y: contain;
-              }
-              .snap-slide { 
-                scroll-snap-align: start; 
-                scroll-snap-stop: always;
-                height: 100vh; 
-                height: 100dvh;
-                width: 100%; 
-                position: relative; 
-                display: flex; 
-                align-items: center; 
-                overflow-x: hidden;
-                background: #000000;
-                will-change: transform;
-                backface-visibility: hidden;
-                contain: layout style paint;
-              }
-              ::-webkit-scrollbar { display: none; }
-              .no-scrollbar::-webkit-scrollbar { display: none; }
-              .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-              
-              @media (max-width: 768px) {
-                .snap-container { 
-                  scroll-snap-type: y proximity;
-                }
-                .snap-slide { 
-                  height: auto; 
-                  min-height: 100vh; 
-                  min-height: 100dvh;
-                  padding-top: 70px; 
-                  padding-bottom: 40px; 
-                }
-                img {
-                  max-width: 100%;
-                  height: auto;
-                }
-              }
-              @media (prefers-reduced-motion: reduce) {
-                *, *::before, *::after {
-                  animation-duration: 0.01ms !important;
-                  animation-iteration-count: 1 !important;
-                  transition-duration: 0.01ms !important;
-                }
-              }
-            `}
-          </style>
+      <div className="relative min-h-screen w-full bg-black text-white font-sans selection:bg-[#D6001C]/35">
+        {/* Ambient background glow */}
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-0 pointer-events-none overflow-hidden"
+        >
+          <div className="absolute -top-40 -left-40 w-[520px] h-[520px] rounded-full bg-[#D6001C]/[0.09] blur-[140px]" />
+          <div className="absolute bottom-0 right-0 w-[460px] h-[460px] rounded-full bg-zinc-800/20 blur-[140px]" />
+        </div>
 
-          {/* Minimal Floating Navbar */}
-          <header className="fixed top-2 sm:top-4 md:top-8 left-1/2 -translate-x-1/2 z-[200] w-[95%] sm:w-[98%] max-w-7xl">
-            <nav className="bg-black/40 backdrop-blur-3xl border border-white/5 rounded-full px-3 sm:px-4 md:px-6 lg:px-10 py-2 sm:py-2.5 md:py-3 lg:py-4 flex justify-between items-center shadow-2xl">
-              <div className="flex items-center gap-4 sm:gap-8 md:gap-16">
-                <motion.img 
-                  whileHover={{ scale: 1.05 }}
-                  src={logo} alt="Mios Media" className="h-3 sm:h-4 md:h-5 lg:h-6 w-auto max-h-10 cursor-pointer object-contain" 
-                  onClick={() => scrollToSlide(0)}
+        {/* Floating Navbar */}
+        <header className="fixed top-3 sm:top-5 left-1/2 -translate-x-1/2 z-[200] w-[94%] max-w-7xl">
+          <nav
+            aria-label="Main navigation"
+            className="bg-black/75 backdrop-blur-2xl border border-white/10 rounded-full px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3 flex justify-between items-center shadow-[0_8px_40px_rgba(0,0,0,0.65)]"
+          >
+            <div className="flex items-center gap-6 lg:gap-12">
+              <button
+                type="button"
+                onClick={() => scrollToSection("hero")}
+                className="focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6001C] rounded-md"
+                aria-label="Mios Media Home"
+              >
+                <motion.img
+                  whileHover={{ scale: 1.04 }}
+                  src={logo}
+                  alt="Mios Media"
+                  className="h-5 sm:h-6 md:h-7 w-auto object-contain"
                   loading="eager"
                 />
-                <div className="hidden lg:flex items-center gap-10 font-mono-web3 text-[8px] uppercase font-black tracking-[0.3em] text-zinc-500">
-                  {(['nav_about', 'nav_services', 'nav_contact'] as const).map((key, i) => {
-                    const slideIndices = [1, 2, 6];
-                    const targetIdx = slideIndices[i];
-                    const isActive = activeSlide === targetIdx;
-                    return (
-                      <button 
-                        key={key}
-                        onClick={() => scrollToSlide(targetIdx)} 
-                        className={`uppercase hover:text-white transition-all duration-500 relative py-2 ${isActive ? "text-[#D6001C]" : ""}`}
-                      >
-                        {t(key)}
-                        {isActive && <motion.div layoutId="nav-dot" className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 bg-[#D6001C] rounded-full" />}
-                      </button>
-                    );
-                  })}
-                </div>
+              </button>
+
+              <div className="hidden lg:flex items-center gap-7 font-mono-web3 text-[11px] uppercase font-bold tracking-[0.2em] text-zinc-400">
+                {NAV_ITEMS.map(({ key, sectionId, index }) => {
+                  const isActive = activeSlide === index;
+                  return (
+                    <button
+                      type="button"
+                      key={key}
+                      onClick={() => scrollToSection(sectionId)}
+                      className={`uppercase transition-colors duration-300 relative py-1.5 cursor-pointer hover:text-white ${
+                        isActive ? "text-white" : ""
+                      }`}
+                    >
+                      {t(key)}
+                      {isActive && (
+                        <motion.span
+                          layoutId="nav-dot"
+                          className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 bg-[#D6001C] rounded-full"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
               </div>
-
-              <div className="flex items-center gap-2 sm:gap-3 md:gap-6">
-                <div className="flex bg-white/5 rounded-full p-0.5 sm:p-1 border border-white/5 h-7 sm:h-8">
-                  {(["BS", "EN", "DE"] as Language[]).map(l => (
-                    <button key={l} onClick={() => setLanguage(l)} className={`px-2 sm:px-2.5 md:px-3 lg:px-4 h-full rounded-full text-[7px] sm:text-[8px] font-black transition-all ${language === l ? "bg-white text-black shadow-lg" : "text-zinc-500 hover:text-white"}`}>{l}</button>
-                  ))}
-                </div>
-                <button 
-                  onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                  className="lg:hidden w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/5 flex items-center justify-center border border-white/10 active:bg-white/10 transition-colors"
-                  aria-label="Toggle menu"
-                >
-                  {mobileMenuOpen ? <CloseIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <Menu className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
-                </button>
-              </div>
-            </nav>
-          </header>
-
-          {/* Mobile Menu Overlay */}
-          <AnimatePresence>
-            {mobileMenuOpen && (
-              <motion.div 
-                initial={{ opacity: 0, y: -20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                className="fixed inset-0 z-[150] bg-black/95 backdrop-blur-2xl lg:hidden flex flex-col items-center justify-center p-6 sm:p-8"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                <div className="flex flex-col gap-6 sm:gap-8 text-center w-full max-w-xs">
-                  {(['nav_about', 'nav_services', 'nav_contact'] as const).map((key, i) => {
-                    const slideIndices = [1, 2, 6];
-                    return (
-                      <button 
-                        key={key}
-                        onClick={() => scrollToSlide(slideIndices[i])}
-                        className="text-3xl sm:text-4xl font-display font-black italic uppercase tracking-tighter hover:text-[#D6001C] transition-colors py-2"
-                      >
-                        {t(key)}
-                      </button>
-                    );
-                  })}
-                </div>
-                <SocialLinksRow
-                  className="mt-10 flex gap-8 justify-center"
-                  iconClassName="w-6 h-6 text-zinc-400 transition-colors duration-300"
-                  onLinkClick={() => setMobileMenuOpen(false)}
-                />
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          <main className="snap-container">
-            {slides.map((Slide, index) => (
-              <section key={index} id={`slide-${index}`} className="snap-slide">
-                <Slide />
-              </section>
-            ))}
-          </main>
-
-          <SocialSidebar />
-
-          {/* Progress Tracker (Hidden on Mobile) */}
-          <div className="fixed bottom-12 right-12 z-[100] hidden md:flex flex-col items-center gap-6">
-            <div className="flex flex-col gap-3">
-              {slides.map((_, i) => (
-                <div 
-                  key={i} 
-                  className="group relative flex items-center"
-                  onClick={() => scrollToSlide(i)}
-                >
-                  <span className={`absolute right-8 font-mono-web3 text-[8px] font-black uppercase tracking-widest text-white transition-all duration-500 opacity-0 group-hover:opacity-100 ${activeSlide === i ? "text-[#D6001C]" : ""}`}>
-                    0{i+1}
-                  </span>
-                  <div className={`w-1 transition-all duration-700 cursor-pointer ${activeSlide === i ? "h-10 bg-[#D6001C]" : "h-1.5 bg-zinc-800 hover:bg-zinc-600"}`} />
-                </div>
-              ))}
             </div>
-          </div>
 
-          {/* Subtle static background glow (no animation for performance) */}
-          <div className="fixed inset-0 z-0 opacity-20 pointer-events-none">
-            <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-br from-[#D6001C]/15 via-transparent to-zinc-900/30 blur-[80px]" />
-          </div>
-          <div className="fixed inset-0 z-[60] pointer-events-none opacity-[0.03] bg-[url('https://grainy-gradients.vercel.app/noise.svg')] mix-blend-overlay" />
-        </div>
+            <div className="flex items-center gap-2.5 sm:gap-4">
+              <div
+                className="flex bg-white/5 rounded-full p-0.5 border border-white/10"
+                role="group"
+                aria-label="Language selector"
+              >
+                {(["BS", "EN", "DE"] as Language[]).map((l) => (
+                  <button
+                    type="button"
+                    key={l}
+                    onClick={() => setLanguage(l)}
+                    aria-pressed={language === l}
+                    className={`px-2.5 sm:px-3 py-1 rounded-full text-[10px] font-mono-web3 font-bold tracking-wider transition-all cursor-pointer ${
+                      language === l
+                        ? "bg-white text-black shadow-sm"
+                        : "text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => scrollToSection("contact")}
+                className="hidden lg:inline-flex items-center gap-1.5 bg-[#D6001C] hover:bg-[#b50018] text-white font-mono-web3 text-[11px] font-bold uppercase tracking-[0.15em] px-5 py-2.5 rounded-full transition-colors cursor-pointer"
+              >
+                <span>{t("nav_contact")}</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen((prev) => !prev)}
+                className="lg:hidden w-9 h-9 rounded-full bg-white/5 flex items-center justify-center border border-white/10 active:bg-white/15 transition-colors cursor-pointer"
+                aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+                aria-expanded={mobileMenuOpen}
+              >
+                {mobileMenuOpen ? (
+                  <CloseIcon className="w-4 h-4" />
+                ) : (
+                  <Menu className="w-4 h-4" />
+                )}
+              </button>
+            </div>
+          </nav>
+        </header>
+
+        {/* Mobile Menu Overlay */}
+        <AnimatePresence>
+          {mobileMenuOpen && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="fixed inset-0 z-[190] bg-black/95 backdrop-blur-2xl lg:hidden flex flex-col items-center justify-center p-8"
+            >
+              <nav className="flex flex-col gap-5 text-center w-full max-w-xs">
+                {[...NAV_ITEMS, { key: "nav_contact" as TranslationKey, sectionId: "contact" as SectionId, index: 6 }].map(
+                  ({ key, sectionId, index }) => (
+                    <button
+                      type="button"
+                      key={key}
+                      onClick={() => scrollToSection(sectionId)}
+                      className={`text-3xl sm:text-4xl font-display font-black uppercase tracking-tight transition-colors py-1.5 cursor-pointer ${
+                        activeSlide === index
+                          ? "text-[#D6001C]"
+                          : "text-white hover:text-[#D6001C]"
+                      }`}
+                    >
+                      {t(key)}
+                    </button>
+                  )
+                )}
+              </nav>
+
+              <a
+                href={CONTACT_INFO.phoneHref}
+                className="mt-8 font-mono-web3 text-sm tracking-widest text-zinc-300 hover:text-white transition-colors"
+              >
+                {CONTACT_INFO.phoneDisplay}
+              </a>
+
+              <SocialLinksRow
+                className="mt-6 flex gap-7 justify-center"
+                iconClassName="w-6 h-6 text-zinc-300 transition-colors duration-300"
+                onLinkClick={() => setMobileMenuOpen(false)}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Main Sections */}
+        <main className="relative z-10">
+          <section
+            id="hero"
+            className="min-h-[100dvh] w-full flex items-center justify-center pt-24 pb-12"
+          >
+            <Slide1
+              onStartProject={() => scrollToSection("contact")}
+              onExploreServices={() => scrollToSection("services")}
+              onScrollNext={() => scrollToSection("about")}
+            />
+          </section>
+
+          <section
+            id="about"
+            className="min-h-[100dvh] w-full flex items-center py-20 lg:py-24 border-t border-white/[0.04]"
+          >
+            <Slide2 />
+          </section>
+
+          <section
+            id="services"
+            className="min-h-[100dvh] w-full flex items-center py-20 lg:py-24 border-t border-white/[0.04]"
+          >
+            <Slide3 onInquireService={handleSelectServiceForContact} />
+          </section>
+
+          <section
+            id="production"
+            className="min-h-[100dvh] w-full flex items-center py-20 lg:py-24 border-t border-white/[0.04]"
+          >
+            <Slide5 />
+          </section>
+
+          <section
+            id="design"
+            className="min-h-[100dvh] w-full flex items-center py-20 lg:py-24 border-t border-white/[0.04]"
+          >
+            <Slide6 />
+          </section>
+
+          <section
+            id="web"
+            className="min-h-[100dvh] w-full flex items-center py-20 lg:py-24 border-t border-white/[0.04]"
+          >
+            <Slide7 />
+          </section>
+
+          <section
+            id="contact"
+            className="min-h-[100dvh] w-full flex items-center pt-20 pb-12 lg:pt-24 lg:pb-14 border-t border-white/[0.04]"
+          >
+            <Slide8 selectedService={selectedService} />
+          </section>
+        </main>
+
+        <SocialSidebar />
+
+        {/* Section Progress Tracker (Desktop) */}
+        <aside
+          aria-label="Section progress"
+          className="fixed bottom-10 right-6 xl:right-10 z-[100] hidden md:flex flex-col items-center gap-3"
+        >
+          {SECTION_IDS.map((sectionId, i) => (
+            <button
+              type="button"
+              key={sectionId}
+              onClick={() => scrollToSection(sectionId)}
+              aria-label={`Section 0${i + 1}`}
+              aria-current={activeSlide === i ? "true" : undefined}
+              className="group relative flex items-center py-0.5 px-1 cursor-pointer focus:outline-none"
+            >
+              <span
+                className={`absolute right-6 font-mono-web3 text-[10px] font-bold uppercase tracking-widest transition-all duration-300 opacity-0 group-hover:opacity-100 ${
+                  activeSlide === i ? "text-[#D6001C]" : "text-zinc-300"
+                }`}
+              >
+                0{i + 1}
+              </span>
+              <span
+                className={`block w-1 rounded-full transition-all duration-500 ${
+                  activeSlide === i
+                    ? "h-9 bg-[#D6001C]"
+                    : "h-2 bg-zinc-700 group-hover:bg-zinc-400"
+                }`}
+              />
+            </button>
+          ))}
+        </aside>
+
+        <SpeedInsights />
+      </div>
     </LanguageContext.Provider>
   );
 }

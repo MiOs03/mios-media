@@ -1,11 +1,30 @@
+# Mios Media Website
 
-  # Create Pitch Deck and Price List
+Web prezentacija za **Mios Media** — digitalnu marketing agenciju iz Banje Luke (social media, foto i video produkcija, grafički dizajn i web development).
 
-  This is a code bundle for Create Pitch Deck and Price List. The original project is available at https://www.figma.com/design/zqe0smYbO0GPP91VUcp4Ha/Create-Pitch-Deck-and-Price-List.
+## Tehnologije
 
-  ## Running the code
+- React 18 + TypeScript + Vite
+- Tailwind CSS v4 + Motion
+- Vercel Serverless Functions + Resend (kontakt forma)
 
-  Run `npm i` to install the dependencies.
+## Pokretanje lokalno
 
-  Run `npm run dev` to start the development server.
-  
+```bash
+npm install
+npm run dev
+```
+
+## Build za produkciju
+
+```bash
+npm run build
+```
+
+## Varijable okruženja
+
+Kopirajte `.env.example` u `.env.local` i dodajte vaš Resend API ključ:
+
+```env
+RESEND_API_KEY=your_resend_api_key_here
+```

@@ -1,28 +1,79 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { Resend } from "resend";
 
+type SupportedLanguage = "BS" | "EN" | "DE";
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function isValidEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+const AUTO_RESPONSE_COPY: Record<
+  SupportedLanguage,
+  { subject: string; greeting: string; body: string; closing: string }
+> = {
+  BS: {
+    subject: "Hvala na javljanju — Mios Media",
+    greeting: "Zdravo",
+    body: "Hvala na javljanju Mios Media timu. Zaprimili smo vaš upit i javit ćemo vam se u najkraćem mogućem roku.",
+    closing: "Srdačan pozdrav,<br/>Mios Media • +387 66 719 333",
+  },
+  EN: {
+    subject: "Thank you for reaching out — Mios Media",
+    greeting: "Hi",
+    body: "Thank you for contacting Mios Media. We have received your inquiry and will get back to you as soon as possible.",
+    closing: "Best regards,<br/>Mios Media • +387 66 719 333",
+  },
+  DE: {
+    subject: "Vielen Dank für Ihre Anfrage — Mios Media",
+    greeting: "Hallo",
+    body: "Vielen Dank für Ihre Nachricht an Mios Media. Wir haben Ihre Anfrage erhalten und melden uns schnellstmöglich bei Ihnen.",
+    closing: "Mit freundlichen Grüßen,<br/>Mios Media • +387 66 719 333",
+  },
+};
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "POST") {
     res.status(405).json({ error: "Method not allowed" });
     return;
   }
 
-  const { fullName, email, phone, service, message, language } = req.body as {
+  const body = (req.body ?? {}) as {
     fullName?: string;
     email?: string;
     phone?: string;
     service?: string;
     message?: string;
-    language?: "BS" | "EN" | "DE";
+    language?: SupportedLanguage;
   };
 
-  if (!email || !fullName || !service) {
+  const fullName = (body.fullName ?? "").trim();
+  const email = (body.email ?? "").trim();
+  const phone = (body.phone ?? "").trim();
+  const service = (body.service ?? "").trim();
+  const message = (body.message ?? "").trim();
+  const language: SupportedLanguage =
+    body.language === "EN" || body.language === "DE" ? body.language : "BS";
+
+  if (!fullName || !email || !service) {
     res.status(400).json({ error: "Missing required fields." });
     return;
   }
 
-  const apiKey = process.env.RESEND_API_KEY;
+  if (!isValidEmail(email)) {
+    res.status(400).json({ error: "Invalid email address." });
+    return;
+  }
 
+  const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
     console.error("RESEND_API_KEY is not set in environment variables.");
     res.status(500).json({ error: "Email service is not configured on the server." });
@@ -31,65 +82,62 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const resend = new Resend(apiKey);
 
-  const isEnglish = language === "EN";
+  const safeName = escapeHtml(fullName);
+  const safeEmail = escapeHtml(email);
+  const safePhone = escapeHtml(phone || "N/A");
+  const safeService = escapeHtml(service);
+  const safeMessage = escapeHtml(message || "N/A").replace(/\n/g, "<br/>");
 
-  const subject = isEnglish
-    ? `New Inquiry: ${fullName}`
-    : `Novi upit: ${fullName}`;
+  const subject =
+    language === "EN"
+      ? `New Inquiry: ${fullName} (${service})`
+      : language === "DE"
+        ? `Neue Anfrage: ${fullName} (${service})`
+        : `Novi upit: ${fullName} (${service})`;
 
-  const html = isEnglish
-    ? `
-    <h2>New Inquiry Details</h2>
-    <p><strong>Name:</strong> ${fullName}</p>
-    <p><strong>Email:</strong> ${email}</p>
-    <p><strong>Phone:</strong> ${phone || "N/A"}</p>
-    <p><strong>Service:</strong> ${service}</p>
-    <p><strong>Message:</strong></p>
-    <p>${message || "N/A"}</p>
-  `
-    : `
-    <h2>Novi upit</h2>
-    <p><strong>Ime:</strong> ${fullName}</p>
-    <p><strong>Email:</strong> ${email}</p>
-    <p><strong>Telefon:</strong> ${phone || "N/A"}</p>
-    <p><strong>Usluga:</strong> ${service}</p>
-    <p><strong>Poruka:</strong></p>
-    <p>${message || "N/A"}</p>
+  const html = `
+    <div style="font-family: Arial, sans-serif; color: #111; line-height: 1.6;">
+      <h2 style="margin-bottom: 16px;">Mios Media — Novi upit (${language})</h2>
+      <p><strong>Ime / Name:</strong> ${safeName}</p>
+      <p><strong>Email:</strong> ${safeEmail}</p>
+      <p><strong>Telefon / Phone:</strong> ${safePhone}</p>
+      <p><strong>Usluga / Service:</strong> ${safeService}</p>
+      <p><strong>Poruka / Message:</strong></p>
+      <p style="padding: 12px; background: #f5f5f5; border-radius: 8px;">${safeMessage}</p>
+    </div>
   `;
 
   try {
-    await resend.emails.send({
-      from: "Mios Agency <system@mios.agency>",
+    const { error: sendError } = await resend.emails.send({
+      from: "Mios Media <system@mios.agency>",
       to: ["it.ostojic@gmail.com", "info@mios.agency"],
       subject,
       html,
-      reply_to: email,
+      replyTo: email,
     });
 
-    // Optional auto-response to client
-    if (email) {
-      const autoResponseSubject = isEnglish
-        ? "Thank you for reaching out to Mios Agency"
-        : "Hvala na javljanju Mios Agency timu";
+    if (sendError) {
+      console.error("Resend error:", sendError);
+      res.status(502).json({ error: "Failed to deliver email." });
+      return;
+    }
 
-      const autoResponseHtml = isEnglish
-        ? `
-        <p>Hi ${fullName || ""},</p>
-        <p>Thank you for reaching out to Mios Agency. We have received your inquiry and will get back to you as soon as possible.</p>
-        <p>Best regards,<br/>Mios Agency</p>
-      `
-        : `
-        <p>Zdravo ${fullName || ""},</p>
-        <p>Hvala na javljanju Mios Agency timu. Zaprimili smo vaš upit i javit ćemo vam se u najkraćem mogućem roku.</p>
-        <p>Srdačan pozdrav,<br/>Mios Agency</p>
-      `;
-
+    const autoCopy = AUTO_RESPONSE_COPY[language];
+    try {
       await resend.emails.send({
-        from: "Mios Agency <system@mios.agency>",
+        from: "Mios Media <system@mios.agency>",
         to: [email],
-        subject: autoResponseSubject,
-        html: autoResponseHtml,
+        subject: autoCopy.subject,
+        html: `
+          <div style="font-family: Arial, sans-serif; color: #111; line-height: 1.6;">
+            <p>${autoCopy.greeting} ${safeName},</p>
+            <p>${autoCopy.body}</p>
+            <p>${autoCopy.closing}</p>
+          </div>
+        `,
       });
+    } catch (autoErr) {
+      console.warn("Auto-response email failed:", autoErr);
     }
 
     res.status(200).json({ success: true });
@@ -98,4 +146,3 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.status(500).json({ error: "Failed to send email." });
   }
 }
-

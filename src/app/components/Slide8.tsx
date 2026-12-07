@@ -1,21 +1,62 @@
-import React, { useContext, useState } from "react";
+import React, { useContext, useState, useEffect } from "react";
 import { motion } from "motion/react";
-import { Mail, MapPin, Send } from "lucide-react";
-import { LanguageContext } from "../context/LanguageContext";
+import { Mail, MapPin, Phone, Send, CheckCircle2, AlertCircle } from "lucide-react";
+import {
+  LanguageContext,
+  serviceTranslations,
+  ServiceId,
+} from "../context/LanguageContext";
 import { SocialLinksRow } from "./SocialLinks";
+import { CONTACT_INFO } from "../config/contact";
 
-export const Slide8 = () => {
+const SERVICE_ORDER: ServiceId[] = [
+  "social",
+  "ads",
+  "graphic",
+  "video",
+  "web",
+  "analytics",
+];
+
+interface Slide8Props {
+  selectedService?: string;
+}
+
+export const Slide8 = ({ selectedService }: Slide8Props) => {
   const { t, language } = useContext(LanguageContext);
   const [fullName, setFullName] = useState("");
-  const [service, setService] = useState("Social Media Management");
+  const [service, setService] = useState(
+    selectedService || "Social Media Management"
+  );
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">(
+    "idle"
+  );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (selectedService) {
+      setService(selectedService);
+    }
+  }, [selectedService]);
+
+  const serviceOptions = SERVICE_ORDER.map((id) => ({
+    id,
+    label: serviceTranslations[language][id].title,
+    value: serviceTranslations[language][id].formValue,
+  }));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!fullName.trim() || !email.trim() || !service.trim()) {
+      setStatus("error");
+      setErrorMessage(t("contact_validation"));
+      return;
+    }
+
     setStatus("loading");
     setErrorMessage(null);
 
@@ -26,11 +67,11 @@ export const Slide8 = () => {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          fullName,
-          email,
-          phone,
-          service,
-          message,
+          fullName: fullName.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          service: service.trim(),
+          message: message.trim(),
           language,
         }),
       });
@@ -48,157 +89,238 @@ export const Slide8 = () => {
     } catch (error) {
       console.error("Failed to send email", error);
       setStatus("error");
-      setErrorMessage(
-        language === "EN"
-          ? "An error occurred. Please try again."
-          : "Došlo je do greške. Pokušajte ponovo."
-      );
+      setErrorMessage(t("contact_error"));
     }
   };
 
   return (
-    <motion.div 
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      className="w-full min-h-full flex flex-col justify-center py-12 px-8 md:px-24"
-    >
-      <div className="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20">
-        <div>
-          <motion.p 
-            initial={{ opacity: 0, x: -20 }}
+    <div className="w-full max-w-7xl mx-auto px-6 sm:px-10 md:px-16">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
+        <div className="lg:col-span-5 min-w-0">
+          <motion.p
+            initial={{ opacity: 0, x: -16 }}
             whileInView={{ opacity: 1, x: 0 }}
-            className="text-[#D6001C] font-mono-web3 font-black tracking-[0.4em] mb-6 uppercase text-[10px]"
+            viewport={{ once: true, amount: 0.3 }}
+            className="text-[#D6001C] font-mono-web3 font-bold tracking-[0.35em] mb-4 uppercase text-xs"
           >
-            CONTACT
+            {t("contact_label")}
           </motion.p>
-          <motion.h2 
-            initial={{ y: 50, opacity: 0 }}
+          <motion.h2
+            initial={{ y: 36, opacity: 0 }}
             whileInView={{ y: 0, opacity: 1 }}
-            className="font-display text-5xl md:text-9xl tracking-tighter uppercase leading-[0.8] mb-12 italic"
+            viewport={{ once: true, amount: 0.3 }}
+            className="font-display text-3xl sm:text-5xl xl:text-[3.1rem] font-black tracking-tighter uppercase leading-[0.95] mb-6"
           >
-            {t('contact_title_1')} <br /> <span className="text-[#D6001C] not-italic">{t('contact_title_2')}</span>
+            {t("contact_title_1")}
+            <br />
+            <span className="text-[#D6001C]">{t("contact_title_2")}</span>
           </motion.h2>
 
-          <div className="space-y-8">
-            <div className="flex items-center gap-6 group">
-              <div className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-zinc-900 flex items-center justify-center border border-white/5 group-hover:border-[#D6001C] transition-colors">
-                <Mail className="w-5 h-5 md:w-6 md:h-6 text-zinc-500 group-hover:text-[#D6001C]" />
+          <p className="text-zinc-300 text-base leading-relaxed mb-10 max-w-md">
+            {t("contact_subtitle")}
+          </p>
+
+          <div className="space-y-6">
+            <a
+              href={CONTACT_INFO.phoneHref}
+              className="flex items-center gap-5 group"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-zinc-900 flex items-center justify-center border border-white/10 group-hover:border-[#D6001C] transition-colors shrink-0">
+                <Phone className="w-5 h-5 text-zinc-400 group-hover:text-[#D6001C] transition-colors" />
               </div>
               <div>
-                <p className="text-zinc-600 text-[9px] font-mono-web3 uppercase tracking-widest mb-1">Email Us</p>
-                <a href="mailto:info@mios.agency" className="block text-xl font-display font-bold uppercase tracking-tight italic hover:text-[#D6001C] transition-colors">
-                  info@mios.agency
-                </a>
+                <p className="text-zinc-400 text-[10px] font-mono-web3 uppercase tracking-[0.2em] mb-0.5">
+                  {t("contact_phone_label")}
+                </p>
+                <p className="text-lg sm:text-xl font-display font-bold tracking-tight text-white group-hover:text-[#D6001C] transition-colors">
+                  {CONTACT_INFO.phoneDisplay}
+                </p>
               </div>
-            </div>
-            <div className="flex items-center gap-6 group">
-              <div className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-zinc-900 flex items-center justify-center border border-white/5 group-hover:border-[#D6001C] transition-colors">
-                <MapPin className="w-5 h-5 md:w-6 md:h-6 text-zinc-500 group-hover:text-[#D6001C]" />
+            </a>
+
+            <a
+              href={`mailto:${CONTACT_INFO.email}`}
+              className="flex items-center gap-5 group"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-zinc-900 flex items-center justify-center border border-white/10 group-hover:border-[#D6001C] transition-colors shrink-0">
+                <Mail className="w-5 h-5 text-zinc-400 group-hover:text-[#D6001C] transition-colors" />
               </div>
               <div>
-                <p className="text-zinc-600 text-[9px] font-mono-web3 uppercase tracking-widest mb-1">Location</p>
-                <p className="text-xl font-display font-bold uppercase tracking-tight italic">Banja Luka, BiH</p>
+                <p className="text-zinc-400 text-[10px] font-mono-web3 uppercase tracking-[0.2em] mb-0.5">
+                  {t("contact_email_label")}
+                </p>
+                <p className="text-lg sm:text-xl font-display font-bold tracking-tight text-white group-hover:text-[#D6001C] transition-colors break-all">
+                  {CONTACT_INFO.email}
+                </p>
+              </div>
+            </a>
+
+            <div className="flex items-center gap-5">
+              <div className="w-12 h-12 rounded-2xl bg-zinc-900 flex items-center justify-center border border-white/10 shrink-0">
+                <MapPin className="w-5 h-5 text-zinc-400" />
+              </div>
+              <div>
+                <p className="text-zinc-400 text-[10px] font-mono-web3 uppercase tracking-[0.2em] mb-0.5">
+                  {t("contact_location_label")}
+                </p>
+                <p className="text-lg sm:text-xl font-display font-bold tracking-tight text-white">
+                  {CONTACT_INFO.location}
+                </p>
               </div>
             </div>
           </div>
+
+          <div className="mt-8 pt-6 border-t border-white/10">
+            <SocialLinksRow
+              className="flex flex-wrap items-center gap-3"
+              variant="pill"
+            />
+          </div>
         </div>
 
-        <div className="bg-white/5 border border-white/5 rounded-[3rem] p-12">
-           <form className="space-y-6" onSubmit={handleSubmit}>
+        <div className="lg:col-span-7 bg-white/[0.03] border border-white/10 rounded-[2rem] p-6 sm:p-8 lg:p-10">
+          <form className="space-y-5" onSubmit={handleSubmit} noValidate>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div className="space-y-2">
-                 <label className="text-[9px] font-mono-web3 uppercase tracking-widest text-zinc-500 ml-4">
-                  {t("contact_full_name")}
-                 </label>
-                 <input 
-                  type="text" 
-                  placeholder="John Doe" 
-                  className="w-full bg-zinc-900 border border-white/5 rounded-2xl px-6 py-4 font-sans text-sm focus:outline-none focus:border-[#D6001C] transition-colors" 
+                <label
+                  htmlFor="contact-full-name"
+                  className="block text-[11px] font-mono-web3 uppercase tracking-[0.18em] text-zinc-300 ml-1"
+                >
+                  {t("contact_full_name")} *
+                </label>
+                <input
+                  id="contact-full-name"
+                  type="text"
+                  autoComplete="name"
+                  placeholder={t("contact_full_name_placeholder")}
+                  className="w-full bg-zinc-900/90 border border-white/10 rounded-2xl px-5 py-3.5 font-sans text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#D6001C] transition-colors"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                 />
+                  required
+                />
               </div>
+
               <div className="space-y-2">
-                 <label className="text-[9px] font-mono-web3 uppercase tracking-widest text-zinc-500 ml-4">
-                  {t("contact_email")}
-                 </label>
-                 <input 
-                  type="email" 
-                  placeholder="john.doe@example.com" 
-                  className="w-full bg-zinc-900 border border-white/5 rounded-2xl px-6 py-4 font-sans text-sm focus:outline-none focus:border-[#D6001C] transition-colors" 
+                <label
+                  htmlFor="contact-email"
+                  className="block text-[11px] font-mono-web3 uppercase tracking-[0.18em] text-zinc-300 ml-1"
+                >
+                  {t("contact_email")} *
+                </label>
+                <input
+                  id="contact-email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder={t("contact_email_placeholder")}
+                  className="w-full bg-zinc-900/90 border border-white/10 rounded-2xl px-5 py-3.5 font-sans text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#D6001C] transition-colors"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                 />
+                />
               </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div className="space-y-2">
-                 <label className="text-[9px] font-mono-web3 uppercase tracking-widest text-zinc-500 ml-4">
+                <label
+                  htmlFor="contact-phone"
+                  className="block text-[11px] font-mono-web3 uppercase tracking-[0.18em] text-zinc-300 ml-1"
+                >
                   {t("contact_phone")}
-                 </label>
-                 <input 
-                  type="tel" 
-                  placeholder="+387 61 123 456" 
-                  className="w-full bg-zinc-900 border border-white/5 rounded-2xl px-6 py-4 font-sans text-sm focus:outline-none focus:border-[#D6001C] transition-colors" 
+                </label>
+                <input
+                  id="contact-phone"
+                  type="tel"
+                  autoComplete="tel"
+                  placeholder={t("contact_phone_placeholder")}
+                  className="w-full bg-zinc-900/90 border border-white/10 rounded-2xl px-5 py-3.5 font-sans text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#D6001C] transition-colors"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                 />
+                />
               </div>
+
               <div className="space-y-2">
-                 <label className="text-[9px] font-mono-web3 uppercase tracking-widest text-zinc-500 ml-4">
-                  {t("contact_service")}
-                 </label>
-                 <select 
-                  className="w-full bg-zinc-900 border border-white/5 rounded-2xl px-6 py-4 font-sans text-sm focus:outline-none focus:border-[#D6001C] transition-colors appearance-none text-zinc-400"
+                <label
+                  htmlFor="contact-service"
+                  className="block text-[11px] font-mono-web3 uppercase tracking-[0.18em] text-zinc-300 ml-1"
+                >
+                  {t("contact_service")} *
+                </label>
+                <select
+                  id="contact-service"
+                  className="w-full bg-zinc-900/90 border border-white/10 rounded-2xl px-5 py-3.5 font-sans text-sm text-white focus:outline-none focus:border-[#D6001C] transition-colors"
                   value={service}
                   onChange={(e) => setService(e.target.value)}
-                 >
-                    <option>Social Media Management</option>
-                    <option>Video Production</option>
-                    <option>Graphic Design & AI</option>
-                    <option>Web Development</option>
-                 </select>
+                  required
+                >
+                  {serviceOptions.map((opt) => (
+                    <option key={opt.id} value={opt.value} className="bg-zinc-900 text-white">
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
               </div>
-              <div className="space-y-2">
-                 <label className="text-[9px] font-mono-web3 uppercase tracking-widest text-zinc-500 ml-4">
-                  {t("contact_message")}
-                 </label>
-                 <textarea 
-                  rows={4} 
-                  placeholder="Tell us about your project..." 
-                  className="w-full bg-zinc-900 border border-white/5 rounded-2xl px-6 py-4 font-sans text-sm focus:outline-none focus:border-[#D6001C] transition-colors resize-none"
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                 />
-              </div>
-              {status === "success" && (
-                <p className="text-xs text-green-400 font-mono-web3">
-                  {language === "EN"
-                    ? "Message sent successfully!"
-                    : "Poruka je uspješno poslana!"}
-                </p>
-              )}
-              {status === "error" && (
-                <p className="text-xs text-red-400 font-mono-web3">
-                  {errorMessage}
-                </p>
-              )}
-              <button 
-                type="submit"
-                className="w-full bg-[#D6001C] py-5 rounded-2xl flex items-center justify-center gap-3 hover:bg-[#b50018] transition-all group disabled:opacity-60 disabled:cursor-not-allowed"
-                disabled={status === "loading"}
+            </div>
+
+            <div className="space-y-2">
+              <label
+                htmlFor="contact-message"
+                className="block text-[11px] font-mono-web3 uppercase tracking-[0.18em] text-zinc-300 ml-1"
               >
-                 <span className="font-mono-web3 font-black text-[10px] uppercase tracking-widest">
-                  {status === "loading" ? "Slanje..." : t('btn_inquiry')}
-                 </span>
-                 <Send className="w-4 h-4 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
-              </button>
-           </form>
+                {t("contact_message")}
+              </label>
+              <textarea
+                id="contact-message"
+                rows={4}
+                placeholder={t("contact_message_placeholder")}
+                className="w-full bg-zinc-900/90 border border-white/10 rounded-2xl px-5 py-3.5 font-sans text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#D6001C] transition-colors resize-none"
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+              />
+            </div>
+
+            {status === "success" && (
+              <div
+                role="status"
+                className="flex items-center gap-2.5 text-sm text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl px-4 py-3 font-sans"
+              >
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{t("contact_success")}</span>
+              </div>
+            )}
+
+            {status === "error" && (
+              <div
+                role="alert"
+                className="flex items-center gap-2.5 text-sm text-red-300 bg-red-500/10 border border-red-500/30 rounded-2xl px-4 py-3 font-sans"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{errorMessage}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="w-full bg-[#D6001C] hover:bg-[#b50018] py-4 rounded-2xl flex items-center justify-center gap-3 transition-colors group disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+              disabled={status === "loading"}
+            >
+              <span className="font-mono-web3 font-bold text-xs uppercase tracking-[0.2em] text-white">
+                {status === "loading" ? t("contact_sending") : t("btn_inquiry")}
+              </span>
+              <Send className="w-4 h-4 text-white group-hover:translate-x-1 group-hover:-translate-y-0.5 transition-transform" />
+            </button>
+          </form>
         </div>
       </div>
 
-      <div className="mt-20 flex flex-col sm:flex-row justify-between items-center gap-6 border-t border-white/5 pt-12">
-         <p className="text-zinc-600 text-[9px] font-mono-web3 uppercase tracking-widest text-center sm:text-left">© 2026 MIOS MEDIA AGENCY • {t('footer_rights')}</p>
-         <SocialLinksRow className="flex gap-6 md:hidden" />
-      </div>
-    </motion.div>
+      <footer className="mt-16 flex flex-col sm:flex-row justify-between items-center gap-4 border-t border-white/10 pt-8">
+        <p className="text-zinc-400 text-[11px] font-mono-web3 uppercase tracking-[0.18em] text-center sm:text-left">
+          © {new Date().getFullYear()} MIOS MEDIA • {t("footer_rights")}
+        </p>
+        <p className="text-zinc-500 text-[11px] font-mono-web3 uppercase tracking-[0.18em]">
+          {CONTACT_INFO.location}
+        </p>
+      </footer>
+    </div>
   );
 };
